@@ -29,10 +29,30 @@ jobs:
           tar xzf gitleaks.tar.gz gitleaks
           ./gitleaks git --redact --no-banner --no-color
 
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      flutter: ${{ steps.detect.outputs.flutter }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - id: detect
+        name: Detect project type
+        run: |
+          if [ -f pubspec.yaml ]; then
+            echo "flutter=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "flutter=false" >> "$GITHUB_OUTPUT"
+            echo "No pubspec.yaml yet — skipping the Flutter build (template/skeleton repo)."
+          fi
+
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    needs: secret-scan
+    needs: [secret-scan, check]
+    if: needs.check.outputs.flutter == 'true'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:

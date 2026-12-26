@@ -2,6 +2,20 @@
 
 This repository is the starting point for **every new project**.
 
+## Fast path (recommended)
+
+From a clone of this template repo, run the helper script:
+
+```bash
+scripts/new-project.sh my-app \
+  --title "My App" \
+  --tagline "Offline-first thing that does X" \
+  --desc "My App helps you do X without Y." \
+  --type flutter   # flutter | kotlin | godot
+```
+
+It creates the public repo from the template, replaces the project-level placeholders, sets description/topics, commits, pushes and hardens the repository.
+
 ## Checklist after clicking "Use this template"
 
 - [ ] Rename the repo to the product name.
@@ -13,7 +27,7 @@ This repository is the starting point for **every new project**.
 - [ ] Fill `docs/PERMISSIONS.md` with the real Android permissions.
 - [ ] Fill `docs/PRIVACY.md`, `docs/ARCHITECTURE.md`, `docs/BUILD.md`.
 - [ ] Set the repo description and topics on GitHub.
-- [ ] Pick the right CI workflow: Flutter (`flutter-android`) or Kotlin WebView (`kotlin-webview`), and adjust the APK path.
+- [ ] CI auto-detects the project type (`pubspec.yaml` → Flutter, `settings.gradle(.kts)` → Kotlin/WebView); adjust the APK path in `.github/workflows/ci.yml` if your module layout differs.
 - [ ] Remove the `docs/assets` placeholder screenshots (`docs/assets/.gitkeep`) once real screenshots exist.
 - [ ] Update `LICENSE` year and holder if needed.
 - [ ] Enable branch protection on `main` (require PR + status check `secret-scan` and `build`).
@@ -55,7 +69,9 @@ This repository is the starting point for **every new project**.
     │   ├── feature_request.yml
     │   └── config.yml
     └── workflows/
-        └── ci.yml            # secret-scan + build/upload APK
+        └── ci.yml            # secret-scan + auto-detect + build/upload APK
+scripts/
+└── new-project.sh            # helper to start a new repo from this template
 ```
 
 ## Golden rules

@@ -91,8 +91,8 @@ m = {
     "DATE": os.environ["TODAY"],
 }
 badge_drop = {
-    "flutter": "badge/Kotlin-",
-    "kotlin": "badge/Flutter-",
+    "flutter": ("badge/Kotlin-",),
+    "kotlin": ("badge/Flutter-",),
     "godot": ("badge/Kotlin-", "badge/Flutter-"),
 }.get(os.environ["TYPE"], ())
 
@@ -110,7 +110,7 @@ for p in sorted(pathlib.Path(".").rglob("*")):
     if p.name == "README.md" and badge_drop:
         lines = [ln for ln in s.splitlines(keepends=True) if not any(b in ln for b in badge_drop)]
         s = "".join(lines)
-        if "godot" in badge_drop:
+        if os.environ["TYPE"] == "godot":
             s = s.replace(
                 "![License]",
                 "![Godot](https://img.shields.io/badge/Godot-478CBF?logo=godotengine&logoColor=white)\n![License]",
@@ -145,7 +145,7 @@ if [ "$HARDEN" = 1 ] && [ -x "$HARDEN_SCRIPT" ]; then
   "$HARDEN_SCRIPT" "$OWNER/$NAME" || echo "warn: harden-repo.sh failed, run it manually later" >&2
 fi
 
-LEFT=$(grep -rn "{{" --exclude-dir=.git . | wc -l | tr -d ' ')
+LEFT=$(grep -rn "{{" --exclude-dir=.git . | grep -v '\${{' | wc -l | tr -d ' ')
 echo
 echo "Done: https://github.com/$OWNER/$NAME"
 echo "Local clone: $(pwd)"

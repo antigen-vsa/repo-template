@@ -1,4 +1,5 @@
-# CI — Flutter + Android (remote build in a PUBLIC repo).
+# CI — Android remote build (Flutter or Kotlin/WebView), PUBLIC repo.
+# Auto-detects the project type: pubspec.yaml -> Flutter, settings.gradle(.kts) -> Kotlin.
 # Never put real values here: use secrets.* only. Logs and artifacts are public.
 name: CI
 on:
@@ -33,7 +34,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      flutter: ${{ steps.detect.outputs.flutter }}
+      type: ${{ steps.detect.outputs.type }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -42,17 +43,19 @@ jobs:
         name: Detect project type
         run: |
           if [ -f pubspec.yaml ]; then
-            echo "flutter=true" >> "$GITHUB_OUTPUT"
+            echo "type=flutter" >> "$GITHUB_OUTPUT"
+          elif [ -f settings.gradle.kts ] || [ -f settings.gradle ] || [ -f gradlew ]; then
+            echo "type=kotlin" >> "$GITHUB_OUTPUT"
           else
-            echo "flutter=false" >> "$GITHUB_OUTPUT"
-            echo "No pubspec.yaml yet — skipping the Flutter build (template/skeleton repo)."
+            echo "type=none" >> "$GITHUB_OUTPUT"
+            echo "No Flutter or Kotlin project detected yet — skipping the build (skeleton repo)."
           fi
 
-  build:
+  build-flutter:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     needs: [secret-scan, check]
-    if: needs.check.outputs.flutter == 'true'
+    if: needs.check.outputs.type == 'flutter'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -72,5 +75,36 @@ jobs:
         with:
           name: app-release-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 7
+          if-no-files-found: error
+
+  build-kotlin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: [secret-scan, check]
+    if: needs.check.outputs.type == 'kotlin'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Gradle release
+        run: |
+          if [ -x ./gradlew ]; then
+            ./gradlew assembleRelease --no-daemon
+          else
+            gradle assembleRelease --no-daemon
+          fi
+      # Signed release: keep the keystore in secrets.* and decode it into a
+      # temporary file inside the runner. Never commit keystores/key.properties.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: app-release-apk
+          path: |
+            build/outputs/apk/release/*.apk
+            app/build/outputs/apk/release/*.apk
           retention-days: 7
           if-no-files-found: error

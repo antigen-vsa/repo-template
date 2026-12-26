@@ -22,7 +22,9 @@ apksigner verify --verbose app-release.apk
 What CI does:
 
 1. **secret-scan** — runs gitleaks over the whole git history (second safety barrier).
-2. **build** — `flutter pub get`, `flutter analyze`, `flutter test`, `flutter build apk --release`, uploads the APK artifact.
+2. **check** — auto-detects the project type (`pubspec.yaml` → Flutter, `settings.gradle(.kts)` → Kotlin/WebView, none → build skipped).
+3. **build-flutter** — `flutter pub get`, `flutter analyze`, `flutter test`, `flutter build apk --release`, uploads the APK artifact.
+4. **build-kotlin** — `./gradlew assembleRelease --no-daemon` (JDK 17), uploads the APK artifact.
 
 ## Local build (optional)
 

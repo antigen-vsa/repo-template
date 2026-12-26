@@ -69,7 +69,7 @@ It creates the public repo from the template, replaces the project-level placeho
     │   ├── feature_request.yml
     │   └── config.yml
     └── workflows/
-        └── ci.yml            # secret-scan + auto-detect + build/upload APK
+        └── ci.yml            # secret-scan + auto-detect + APK + web preview + optional signing
 scripts/
 └── new-project.sh            # helper to start a new repo from this template
 ```

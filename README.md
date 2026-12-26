@@ -65,7 +65,8 @@ Builds run on GitHub Actions, not on a developer machine:
 ```bash
 gh workflow run ci.yml
 gh run watch
-gh run download --name app-release-apk
+gh run download --name app-release-apk   # Android APK
+gh run download --name app-web-preview   # Flutter web preview (static build)
 ```
 
 For the full explanation (and local build notes), see [`docs/BUILD.md`](docs/BUILD.md).

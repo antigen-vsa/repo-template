@@ -23,8 +23,21 @@ What CI does:
 
 1. **secret-scan** — runs gitleaks over the whole git history (second safety barrier).
 2. **check** — auto-detects the project type (`pubspec.yaml` → Flutter, `settings.gradle(.kts)` → Kotlin/WebView, none → build skipped).
-3. **build-flutter** — `flutter pub get`, `flutter analyze`, `flutter test`, `flutter build apk --release`, uploads the APK artifact.
-4. **build-kotlin** — `./gradlew assembleRelease --no-daemon` (JDK 17), uploads the APK artifact.
+3. **build-flutter** — `flutter pub get`, `flutter analyze`, `flutter test`, `flutter build apk --release`, verifies the signature with `apksigner`, uploads the APK artifact (`app-release-apk`).
+4. **build-web** — `flutter pub get`, `flutter build web --release`, uploads the web preview artifact (`app-web-preview`).
+5. **build-kotlin** — `./gradlew assembleRelease --no-daemon` (JDK 17), uploads the APK artifact (`app-release-apk`).
+
+## Web preview (Flutter)
+
+CI publishes a static web build as an artifact so the UI can be previewed without compiling on the phone:
+
+```bash
+gh run download --name app-web-preview   # downloads into ./app-web-preview/
+python3 -m http.server 8080 -d app-web-preview
+# open http://localhost:8080
+```
+
+Plugins that only exist on Android may throw on web; the preview is for layout and navigation checks.
 
 ## Local build (optional)
 
@@ -46,4 +59,70 @@ flutter build apk --release
 
 ## Signing
 
-Release signing keys never enter the repository. They live in GitHub Actions Secrets and are decoded to a temporary file inside the runner only.
+Release signing keys never enter the repository. They live in GitHub Actions Secrets and are decoded to a temporary file inside the runner only, then deleted at the end of the job.
+
+### 1. Create the keystore (once, on a trusted machine)
+
+```bash
+keytool -genkeypair -v -keystore release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias release
+base64 -w0 release.jks > release.jks.base64
+```
+
+Keep `release.jks` and its passwords safe and backed up outside this repo. Losing them means you can never update the app under the same signature.
+
+### 2. Add four repository secrets
+
+| Secret | Value |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | contents of `release.jks.base64` |
+| `ANDROID_KEYSTORE_PASSWORD` | keystore password |
+| `ANDROID_KEY_ALIAS` | key alias (e.g. `release`) |
+| `ANDROID_KEY_PASSWORD` | key password (often the same as the keystore password) |
+
+```bash
+gh secret set ANDROID_KEYSTORE_BASE64 < release.jks.base64
+gh secret set ANDROID_KEYSTORE_PASSWORD
+gh secret set ANDROID_KEY_ALIAS
+gh secret set ANDROID_KEY_PASSWORD
+```
+
+With the four secrets set, `build-flutter` writes a temporary `android/key.properties` (gitignored) and builds a release-signed APK. The signature is verified with `apksigner`; if the secrets are set but the APK still comes out debug-signed, the job fails instead of publishing a fake release. Without the secrets, the APK is debug-signed and still installable.
+
+### 3. Make Gradle read `android/key.properties` (Flutter)
+
+The Flutter scaffold shipped with new projects already does this. If the app was created with plain `flutter create`, add this to `android/app/build.gradle.kts`:
+
+```kotlin
+import java.io.FileInputStream
+import java.util.Properties
+
+val keystoreProperties = Properties()
+val keystorePropertiesFile = rootProject.file("key.properties")
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+}
+
+android {
+    signingConfigs {
+        if (keystorePropertiesFile.exists()) {
+            create("release") {
+                keyAlias = keystoreProperties["keyAlias"] as String
+                keyPassword = keystoreProperties["keyPassword"] as String
+                storeFile = file(keystoreProperties["storeFile"] as String)
+                storePassword = keystoreProperties["storePassword"] as String
+            }
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig = if (keystorePropertiesFile.exists()) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
+        }
+    }
+}
+```
+
+For Kotlin/WebView apps, wire `signingConfigs.release` in `app/build.gradle.kts` the same way (reading `key.properties` when it exists, falling back to the debug config). CI does not inject `key.properties` into `build-kotlin` yet.

@@ -68,6 +68,16 @@ gh repo create "$OWNER/$NAME" --public --template "$OWNER/$TEMPLATE_REPO" >/dev/
 git clone -q "https://github.com/$OWNER/$NAME.git" "$DIR"
 cd "$DIR"
 
+# GitHub may take a few seconds to populate a new repo created from a template.
+tries=0
+while [ ! -f README.md ] && [ "$tries" -lt 60 ]; do
+  tries=$((tries + 1))
+  sleep 2
+  git fetch -q origin 2>/dev/null || true
+  git reset -q --hard origin/main 2>/dev/null || true
+done
+[ -f README.md ] || { echo "Template files never appeared in $OWNER/$NAME (empty repo)." >&2; exit 1; }
+
 echo "==> Filling placeholders"
 OWNER="$OWNER" REPO="$NAME" APP_NAME="$TITLE" TAGLINE="$TAGLINE" DESC="$DESC" TODAY="$TODAY" TYPE="$TYPE" python3 - <<'PY'
 import os, pathlib

@@ -20,7 +20,7 @@
 - [ ] Code follows the project style and Material 3 guidelines
 - [ ] Tests added or updated (if behavior changed)
 - [ ] Docs updated (README / docs/PERMISSIONS.md if permissions changed)
-- [ ] CI is green
+- [ ] CI is green (`secret-scan` and `build` jobs)
 - [ ] No secrets, personal data, keystores or build output committed
 
 ## Screenshots / recordings (UI changes)

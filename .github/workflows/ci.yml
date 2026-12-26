@@ -23,7 +23,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: gitleaks (full history)
+      - name: 🔍 Gitleaks full-history scan
         run: |
           curl -sSL -o gitleaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
           echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz" | sha256sum -c -
@@ -40,7 +40,7 @@ jobs:
         with:
           persist-credentials: false
       - id: detect
-        name: Detect project type
+        name: 🤖 Detect project type
         run: |
           if [ -f pubspec.yaml ]; then
             echo "type=flutter" >> "$GITHUB_OUTPUT"
@@ -48,7 +48,7 @@ jobs:
             echo "type=kotlin" >> "$GITHUB_OUTPUT"
           else
             echo "type=none" >> "$GITHUB_OUTPUT"
-            echo "No Flutter or Kotlin project detected yet — skipping the build (skeleton repo)."
+            echo "⚠️ No Flutter or Kotlin project detected yet — skipping the build (skeleton repo)."
           fi
 
   build-flutter:
@@ -73,7 +73,7 @@ jobs:
           cache: true
       # Release signing: keystore stays in secrets.* and is decoded only inside
       # the ephemeral runner. Never commit keystores or key.properties.
-      - name: Configure release signing
+      - name: ⚙️ Configure release signing
         run: |
           if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
             umask 077
@@ -90,7 +90,7 @@ jobs:
       - run: flutter analyze
       - run: if [ -d test ]; then flutter test; fi
       - run: flutter build apk --release
-      - name: Verify APK signature
+      - name: ✅ Verify APK signature
         run: |
           APKSIGNER="$(ls -d "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/*/apksigner | sort -V | tail -n 1)"
           CERTS="$("$APKSIGNER" verify --print-certs build/app/outputs/flutter-apk/app-release.apk)"
@@ -104,7 +104,7 @@ jobs:
           else
             echo "APK signed with the Flutter debug key. Set ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD secrets for a release signature." >> "$GITHUB_STEP_SUMMARY"
           fi
-      - name: Remove temporary signing files
+      - name: 🧹 Remove temporary signing files
         if: always()
         run: rm -f android/key.properties "$RUNNER_TEMP/release.jks"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -150,7 +150,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Gradle release
+      - name: 📦 Gradle release
         run: |
           if [ -x ./gradlew ]; then
             ./gradlew assembleRelease --no-daemon

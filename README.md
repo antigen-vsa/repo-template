@@ -1,13 +1,15 @@
 # {{APP_NAME}}
 
-> {{ONE_LINE_TAGLINE}}
+{{ONE_LINE_TAGLINE}}
 
 ![Platform](https://img.shields.io/badge/platform-Android-3DDC84?logo=android&logoColor=white)
-![Kotlin](https://img.shields.io/badge/Kotlin-7F52FF?logo=kotlin&logoColor=white)
-![Flutter](https://img.shields.io/badge/Flutter-02569B?logo=flutter&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 ![CI](https://github.com/{{OWNER}}/{{REPO}}/actions/workflows/ci.yml/badge.svg)
 ![Release](https://img.shields.io/github/v/release/{{OWNER}}/{{REPO}}?color=orange)
+
+<!-- badges:start -->
+![Kotlin](https://img.shields.io/badge/Kotlin-7F52FF?logo=kotlin&logoColor=white) ![Flutter](https://img.shields.io/badge/Flutter-02569B?logo=flutter&logoColor=white) ![Godot](https://img.shields.io/badge/Godot-478CBF?logo=godotengine&logoColor=white)
+<!-- badges:end -->
 
 ## 📖 About
 

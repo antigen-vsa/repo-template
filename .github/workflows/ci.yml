@@ -93,10 +93,13 @@ jobs:
       - run: flutter analyze
       - run: if [ -d test ]; then flutter test; fi
       - run: flutter build apk --release
-      - name: ✅ Verify APK signature
+      - name: ✅ Verify APK integrity and signature
         run: |
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          unzip -t "$APK" > /dev/null
+          echo "ZIP integrity (unzip -t): OK" >> "$GITHUB_STEP_SUMMARY"
           APKSIGNER="$(ls -d "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/*/apksigner | sort -V | tail -n 1)"
-          CERTS="$("$APKSIGNER" verify --print-certs build/app/outputs/flutter-apk/app-release.apk)"
+          CERTS="$("$APKSIGNER" verify --print-certs "$APK")
           echo "$CERTS"
           if [ "$SIGNING" = "release" ]; then
             if echo "$CERTS" | grep -q "CN=Android Debug"; then

@@ -118,6 +118,8 @@ if [ "$RC" -ne 0 ] || [ ! -s "$APK" ]; then
   exit 1
 fi
 
+unzip -t "$APK" > /dev/null
+echo "ZIP integrity (unzip -t): OK"
 APKSIGNER="$(ls -d "$ANDROID_SDK"/build-tools/*/apksigner | sort -V | tail -n 1)"
 CERTS="$("$APKSIGNER" verify --print-certs "$APK")"
 echo "$CERTS" | sed -n '1,3p'

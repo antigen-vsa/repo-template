@@ -11,10 +11,10 @@ scripts/new-project.sh my-app \
   --title "My App" \
   --tagline "Offline-first thing that does X" \
   --desc "My App helps you do X without Y." \
-  --type flutter   # flutter | kotlin | godot
+  --type flutter   # flutter | kotlin | godot (kotlin = wrap an existing site; add --url "https://site")
 ```
 
-It creates the public repo from the template, installs the stack starter (Flutter or Godot), fills the project-level placeholders, derives the Dart package and Android app id (`io.github.<owner>.<app>`), sets description/topics, commits, pushes and hardens the repository.
+It creates the public repo from the template, installs the stack starter (Flutter, Godot, or Kotlin/WebView for an existing site), fills the project-level placeholders, derives the Dart package and Android app id (`io.github.<owner>.<app>`), sets description/topics, commits, pushes and hardens the repository (`harden-repo.sh` is auto-detected at `$HOME/.config/opencode/scripts/` or via `HARDEN_SCRIPT`; `--no-harden` skips it).
 
 ## Checklist after clicking "Use this template"
 
@@ -31,7 +31,7 @@ It creates the public repo from the template, installs the stack starter (Flutte
 - [ ] Run the release APK on a real device, record fps/p95/slow frames in `docs/PERFORMANCE.md`, and confirm `emulator-smoke` is green before tagging a release.
 - [ ] Set the repo description and topics on GitHub.
 - [ ] CI auto-detects the project type (`pubspec.yaml` → Flutter, `project.godot` → Godot, `settings.gradle(.kts)` → Kotlin/WebView); adjust the APK path in `.github/workflows/ci.yml` if your module layout differs.
-- [ ] If you clicked **Use this template** instead of running the script, copy the starter yourself: `templates/flutter-scaffold/app/` contents into the repo root (then rename Dart package `app` in `pubspec.yaml`/`package:app/` imports, rename `com.example.app` in the Android namespace/applicationId and `MainActivity.kt` package/path, and fill `{{APP_NAME}}`), or `templates/godot-scaffold/` into the repo root (fill `{{APP_NAME}}` and replace `package/unique_name="com.example.app"`). Remove `templates/` afterwards. The script does all of this automatically.
+- [ ] If you clicked **Use this template** instead of running the script, copy the starter yourself: `templates/flutter-scaffold/app/` contents into the repo root (then rename Dart package `app` in `pubspec.yaml`/`package:app/` imports, rename `com.example.app` in the Android namespace/applicationId and `MainActivity.kt` package/path, and fill `{{APP_NAME}}`); or `templates/godot-scaffold/` into the repo root (fill `{{APP_NAME}}` and replace `package/unique_name="com.example.app"`); or `templates/kotlin-scaffold/` into the repo root (rename `com.example.app` and move `MainActivity.kt` to the matching package path, fill `{{APP_NAME}}` and `{{SITE_URL}}` in `res/values/strings.xml`). Remove `templates/` afterwards. The script does all of this automatically.
 - [ ] Remove the `docs/assets` placeholder screenshots (`docs/assets/.gitkeep`) once real screenshots exist.
 - [ ] Update `LICENSE` year and holder if needed.
 - [ ] Protect `main` with a ruleset that blocks force-pushes and deletion (direct pushes stay allowed for the maintainer; CI must be green before tagging a release).
@@ -47,6 +47,7 @@ It creates the public repo from the template, installs the stack starter (Flutte
 | `{{ONE_LINE_TAGLINE}}` | Short pitch | Offline-first habit tracker |
 | `{{DESCRIPTION}}` | Full paragraph | What the app is and who it is for |
 | `{{DATE}}` | Current date | 2026-12-25 |
+| `{{SITE_URL}}` | Site URL for the kotlin WebView starter | `https://example.com` |
 
 ## Folder map
 
@@ -77,7 +78,8 @@ It creates the public repo from the template, installs the stack starter (Flutte
         └── ci.yml            # secret-scan + auto-detect + APK + web preview + optional signing + emulator-smoke
 ├── templates/
 │   ├── flutter-scaffold/app/ # Flutter starter + perf harness (EN-US)
-│   └── godot-scaffold/       # Godot starter + Android export preset
+│   ├── godot-scaffold/       # Godot starter + Android export preset
+│   └── kotlin-scaffold/      # minimal Kotlin WebView wrapper for an existing site
 scripts/
 └── new-project.sh            # helper to start a new repo from this template
 ```

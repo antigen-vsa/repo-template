@@ -238,6 +238,12 @@ jobs:
     timeout-minutes: 30
     needs: [secret-scan, check]
     if: needs.check.outputs.type == 'kotlin'
+    env:
+      # Optional release signing (same four secrets as Flutter). Unset = debug-signed APK.
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -246,6 +252,24 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          gradle-version: '9.9.4'
+      # Release signing: keystore stays in secrets.* and is decoded only inside
+      # the ephemeral runner. Never commit keystores or key.properties.
+      - name: ⚙️ Configure release signing
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
+            umask 077
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+              "$RUNNER_TEMP/release.jks" "$ANDROID_KEYSTORE_PASSWORD" "$ANDROID_KEY_ALIAS" "$ANDROID_KEY_PASSWORD" > key.properties
+            chmod 600 key.properties "$RUNNER_TEMP/release.jks"
+            echo "SIGNING=release" >> "$GITHUB_ENV"
+          else
+            echo "No signing secrets set — building with the debug key."
+            echo "SIGNING=debug" >> "$GITHUB_ENV"
+          fi
       - name: 📦 Gradle release
         run: |
           if [ -x ./gradlew ]; then
@@ -253,6 +277,30 @@ jobs:
           else
             gradle assembleRelease --no-daemon
           fi
+      - name: ✅ Verify APK integrity and signature
+        run: |
+          APK=$(ls app/build/outputs/apk/release/*.apk build/outputs/apk/release/*.apk 2>/dev/null | head -n 1)
+          if [ -z "$APK" ]; then
+            echo "::error::No release APK found in app/build/outputs/apk/release or build/outputs/apk/release."
+            exit 1
+          fi
+          unzip -t "$APK" > /dev/null
+          echo "ZIP integrity (unzip -t): OK" >> "$GITHUB_STEP_SUMMARY"
+          APKSIGNER="$(ls -d "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/*/apksigner | sort -V | tail -n 1)"
+          CERTS="$("$APKSIGNER" verify --print-certs "$APK")"
+          echo "$CERTS"
+          if [ "$SIGNING" = "release" ]; then
+            if echo "$CERTS" | grep -q "CN=Android Debug"; then
+              echo "::error::Signing secrets are set, but the APK is still debug-signed. Make app/build.gradle.kts read key.properties (see docs/BUILD.md)."
+              exit 1
+            fi
+            echo "APK signed with the release keystore from secrets." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "APK signed with the Android debug key. Set ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD secrets for a release signature." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: 🧹 Remove temporary signing files
+        if: always()
+        run: rm -f key.properties "$RUNNER_TEMP/release.jks"
       # Kotlin path is ONLY for wrapping an existing web app (AGENTS.md rules 4-5);
       # new apps and games use Flutter. Keep keystores in secrets.*, never in git.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

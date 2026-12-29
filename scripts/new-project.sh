@@ -5,7 +5,7 @@
 # Usage:
 #   scripts/new-project.sh <repo-name> [--title "Display Name"] [--tagline "..."]
 #                          [--desc "What it is"] [--type flutter|kotlin|godot]
-#                          [--owner USER] [--dir PATH] [--no-harden]
+#                          [--url "https://..."] [--owner USER] [--dir PATH] [--no-harden]
 set -euo pipefail
 
 usage() {
@@ -16,6 +16,7 @@ Usage: new-project.sh <repo-name> [options]
   --tagline "..."       One-line pitch for the README
   --desc "..."          Repository description / About paragraph
   --type TYPE           flutter (default) | godot | kotlin (kotlin ONLY to wrap an existing web app)
+  --url "https://..."   Site URL for the kotlin WebView starter (default: https://example.com)
   --owner USER          GitHub owner (default: current gh user)
   --dir PATH            Local clone directory (default: ./<repo-name>)
   --no-harden           Skip harden-repo.sh
@@ -30,6 +31,7 @@ TAGLINE=""
 DESC=""
 TYPE=""
 DIR=""
+SITE_URL="https://example.com"
 HARDEN=1
 
 while [ $# -gt 0 ]; do
@@ -39,6 +41,7 @@ while [ $# -gt 0 ]; do
     --tagline) TAGLINE="${2:?missing value}"; shift 2;;
     --desc) DESC="${2:?missing value}"; shift 2;;
     --type) TYPE="${2:?missing value}"; shift 2;;
+    --url) SITE_URL="${2:?missing value}"; shift 2;;
     --owner) OWNER="${2:?missing value}"; shift 2;;
     --dir) DIR="${2:?missing value}"; shift 2;;
     --no-harden) HARDEN=0; shift;;
@@ -51,6 +54,7 @@ done
 printf '%s' "$NAME" | grep -Eq '^[a-z0-9][a-z0-9-]*$' || { echo "Invalid repo name (use lowercase letters, digits, dashes): $NAME" >&2; exit 1; }
 case "$TYPE" in ""|flutter|kotlin|godot) ;; *) echo "--type must be flutter, godot or kotlin (kotlin only for wrapping an existing web app)" >&2; exit 1;; esac
 [ -n "$TYPE" ] || TYPE="flutter"
+case "$SITE_URL" in http://*|https://*) ;; *) echo "--url must start with http:// or https://" >&2; exit 1;; esac
 
 command -v gh >/dev/null || { echo "gh CLI is required" >&2; exit 1; }
 command -v git >/dev/null || { echo "git is required" >&2; exit 1; }
@@ -89,7 +93,7 @@ if printf '%s\n%s\n%s\n' "$TITLE" "$TAGLINE" "$DESC" | LC_ALL=C grep -q '[^ -~]'
 fi
 
 echo "==> Installing $TYPE starter and filling placeholders"
-OWNER="$OWNER" REPO="$NAME" APP_NAME="$TITLE" TAGLINE="$TAGLINE" DESC="$DESC" TODAY="$TODAY" TYPE="$TYPE" DART_PKG="$DART_PKG" ANDROID_PKG="$ANDROID_PKG" python3 - <<'PY'
+OWNER="$OWNER" REPO="$NAME" APP_NAME="$TITLE" TAGLINE="$TAGLINE" DESC="$DESC" TODAY="$TODAY" TYPE="$TYPE" DART_PKG="$DART_PKG" ANDROID_PKG="$ANDROID_PKG" SITE_URL="$SITE_URL" python3 - <<'PY'
 import os, pathlib, re, shutil
 
 root = pathlib.Path(".")
@@ -142,6 +146,34 @@ elif kind == "godot" and (tpl / "godot-scaffold").is_dir():
             s.replace('package/unique_name="com.example.app"', f'package/unique_name="{android_pkg}"'),
             encoding="utf-8",
         )
+elif kind == "kotlin" and (tpl / "kotlin-scaffold").is_dir():
+    keep_readme = (root / "README.md").read_bytes()
+    keep_gitignore = (root / ".gitignore").read_bytes()
+    shutil.copytree(tpl / "kotlin-scaffold", root, dirs_exist_ok=True)
+    (root / "README.md").write_bytes(keep_readme)
+    (root / ".gitignore").write_bytes(keep_gitignore)
+    old_kt = root / "app/src/main/kotlin/com/example/app/MainActivity.kt"
+    new_kt = root / "app/src/main/kotlin" / pathlib.Path(*android_pkg.split(".")) / "MainActivity.kt"
+    new_kt.parent.mkdir(parents=True, exist_ok=True)
+    new_kt.write_text(
+        old_kt.read_text(encoding="utf-8").replace("package com.example.app", f"package {android_pkg}"),
+        encoding="utf-8",
+    )
+    old_kt.unlink()
+    for d in [old_kt.parent, old_kt.parent.parent, old_kt.parent.parent.parent, old_kt.parent.parent.parent.parent]:
+        try:
+            d.rmdir()
+        except OSError:
+            pass
+    for p in root.rglob("*"):
+        if not p.is_file() or ".git" in p.parts:
+            continue
+        try:
+            s = p.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue
+        if "com.example.app" in s:
+            p.write_text(s.replace("com.example.app", android_pkg), encoding="utf-8")
 shutil.rmtree(tpl, ignore_errors=True)
 
 # 2) Fill project-level placeholders across every text file.
@@ -152,12 +184,13 @@ m = {
     "ONE_LINE_TAGLINE": os.environ["TAGLINE"],
     "DESCRIPTION": os.environ["DESC"],
     "DATE": os.environ["TODAY"],
+    "SITE_URL": os.environ["SITE_URL"],
 }
-badge_drop = {
-    "flutter": ("badge/Kotlin-",),
-    "kotlin": ("badge/Flutter-",),
-    "godot": ("badge/Kotlin-", "badge/Flutter-"),
-}.get(kind, ())
+stack_badges = {
+    "flutter": "![Flutter](https://img.shields.io/badge/Flutter-02569B?logo=flutter&logoColor=white)",
+    "kotlin": "![Kotlin](https://img.shields.io/badge/Kotlin-7F52FF?logo=kotlin&logoColor=white)",
+    "godot": "![Godot](https://img.shields.io/badge/Godot-478CBF?logo=godotengine&logoColor=white)",
+}
 
 changed = 0
 for p in sorted(root.rglob("*")):
@@ -170,15 +203,14 @@ for p in sorted(root.rglob("*")):
     o = s
     for k, v in m.items():
         s = s.replace("{{" + k + "}}", v)
-    if p.name == "README.md" and badge_drop:
-        lines = [ln for ln in s.splitlines(keepends=True) if not any(b in ln for b in badge_drop)]
-        s = "".join(lines)
-        if kind == "godot":
-            s = s.replace(
-                "![License]",
-                "![Godot](https://img.shields.io/badge/Godot-478CBF?logo=godotengine&logoColor=white)\n![License]",
-                1,
-            )
+    if p.name == "README.md" and kind in stack_badges:
+        s = re.sub(
+            r"<!-- badges:start -->.*?<!-- badges:end -->",
+            "<!-- badges:start -->\n" + stack_badges[kind] + "\n<!-- badges:end -->",
+            s,
+            count=1,
+            flags=re.S,
+        )
     if s != o:
         p.write_text(s, encoding="utf-8")
         changed += 1
@@ -202,10 +234,14 @@ case "$TYPE" in
 esac
 gh repo edit "$OWNER/$NAME" --add-topic "$TOPICS" >/dev/null 2>&1 || true
 
-HARDEN_SCRIPT="/root/.config/opencode/scripts/harden-repo.sh"
-if [ "$HARDEN" = 1 ] && [ -x "$HARDEN_SCRIPT" ]; then
-  echo "==> Hardening repository"
-  "$HARDEN_SCRIPT" "$OWNER/$NAME" || echo "warn: harden-repo.sh failed, run it manually later" >&2
+HARDEN_SCRIPT="${HARDEN_SCRIPT:-$HOME/.config/opencode/scripts/harden-repo.sh}"
+if [ "$HARDEN" = 1 ]; then
+  if [ -x "$HARDEN_SCRIPT" ]; then
+    echo "==> Hardening repository"
+    "$HARDEN_SCRIPT" "$OWNER/$NAME" || echo "warn: harden-repo.sh failed, run it manually later" >&2
+  else
+    echo "==> Hardening skipped (harden-repo.sh not found; set HARDEN_SCRIPT or use --no-harden)"
+  fi
 fi
 
 LEFT=$(grep -rn "{{" --exclude-dir=.git . | grep -v '\${{' | wc -l | tr -d ' ')

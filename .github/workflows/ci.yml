@@ -45,11 +45,13 @@ jobs:
         run: |
           if [ -f pubspec.yaml ]; then
             echo "type=flutter" >> "$GITHUB_OUTPUT"
+          elif [ -f project.godot ]; then
+            echo "type=godot" >> "$GITHUB_OUTPUT"
           elif [ -f settings.gradle.kts ] || [ -f settings.gradle ] || [ -f gradlew ]; then
             echo "type=kotlin" >> "$GITHUB_OUTPUT"
           else
             echo "type=none" >> "$GITHUB_OUTPUT"
-            echo "⚠️ No Flutter or Kotlin project detected yet — skipping the build (skeleton repo)."
+            echo "⚠️ No Flutter, Godot or Kotlin project detected yet — skipping the build (skeleton repo)."
           fi
 
   build-flutter:
@@ -259,11 +261,47 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
+  build-godot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: [secret-scan, check]
+    if: needs.check.outputs.type == 'godot'
+    env:
+      GODOT_VERSION: 4.8-stable
+      # Optional release signing (same four secrets as Flutter). Unset = debug-signed APK.
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: 📦 Cache Godot engine + export templates
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ runner.os }}-${{ env.GODOT_VERSION }}-v1
+      - name: 🎮 Export Android APK (headless)
+        run: bash .github/scripts/build-godot.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-release-apk
+          path: build/android/app-release.apk
+          retention-days: 7
+          if-no-files-found: error
+
   emulator-smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    needs: [secret-scan, check, build-flutter, build-kotlin]
-    if: always() && !cancelled() && needs.secret-scan.result == 'success' && needs.check.result == 'success' && (needs.build-flutter.result == 'success' || needs.build-kotlin.result == 'success')
+    needs: [secret-scan, check, build-flutter, build-kotlin, build-godot]
+    if: always() && !cancelled() && needs.secret-scan.result == 'success' && needs.check.result == 'success' && (needs.build-flutter.result == 'success' || needs.build-kotlin.result == 'success' || needs.build-godot.result == 'success')
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

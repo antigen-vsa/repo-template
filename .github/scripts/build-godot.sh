@@ -71,25 +71,32 @@ EOF
 
 SIGNING="debug"
 RELEASE_KS=""
+KEYSTORE_PATH="$DBG_KS"
+KEYSTORE_USER="androiddebugkey"
+KEYSTORE_PASS="android"
 if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ] && [ -n "${ANDROID_KEYSTORE_PASSWORD:-}" ] && [ -n "${ANDROID_KEY_ALIAS:-}" ]; then
   RELEASE_KS="$TMP/release.keystore"
   umask 077
   printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RELEASE_KS"
   chmod 600 "$RELEASE_KS"
   keytool -list -keystore "$RELEASE_KS" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
-  export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$RELEASE_KS"
-  export GODOT_ANDROID_KEYSTORE_RELEASE_USER="$ANDROID_KEY_ALIAS"
-  export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$ANDROID_KEYSTORE_PASSWORD"
-  sed -i 's|^package/signed=.*|package/signed=true|' export_presets.cfg
+  KEYSTORE_PATH="$RELEASE_KS"
+  KEYSTORE_USER="$ANDROID_KEY_ALIAS"
+  KEYSTORE_PASS="$ANDROID_KEYSTORE_PASSWORD"
   SIGNING="release"
   if [ -n "${ANDROID_KEY_PASSWORD:-}" ] && [ "$ANDROID_KEY_PASSWORD" != "$ANDROID_KEYSTORE_PASSWORD" ]; then
     echo "::warning::Godot needs the keystore password and key password to be the same; using ANDROID_KEYSTORE_PASSWORD."
   fi
-else
-  export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$DBG_KS"
-  export GODOT_ANDROID_KEYSTORE_DEBUG_USER="androiddebugkey"
-  export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD="android"
 fi
+# package/signed=false produces an UNSIGNED APK (apksigner rejects it). Always sign:
+# release secrets -> release keystore; otherwise the debug key as release keystore.
+sed -i 's|^package/signed=.*|package/signed=true|' export_presets.cfg
+export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$KEYSTORE_PATH"
+export GODOT_ANDROID_KEYSTORE_RELEASE_USER="$KEYSTORE_USER"
+export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$KEYSTORE_PASS"
+export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$DBG_KS"
+export GODOT_ANDROID_KEYSTORE_DEBUG_USER="androiddebugkey"
+export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD="android"
 
 echo "Importing project..."
 "$GODOT" --headless --path "$WS" --import > "$TMP/godot-import.log" 2>&1 || true
@@ -118,6 +125,9 @@ if [ "$SIGNING" = "release" ] && echo "$CERTS" | grep -q "CN=Android Debug"; the
   echo "::error::Signing secrets are set, but the APK is still debug-signed."
   rm -f "$RELEASE_KS"
   exit 1
+fi
+if [ "$SIGNING" = "debug" ] && ! echo "$CERTS" | grep -q "CN=Android Debug"; then
+  echo "::warning::Expected the debug key fallback signature, got a different certificate."
 fi
 
 {

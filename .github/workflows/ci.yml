@@ -99,7 +99,7 @@ jobs:
           unzip -t "$APK" > /dev/null
           echo "ZIP integrity (unzip -t): OK" >> "$GITHUB_STEP_SUMMARY"
           APKSIGNER="$(ls -d "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/*/apksigner | sort -V | tail -n 1)"
-          CERTS="$("$APKSIGNER" verify --print-certs "$APK")
+          CERTS="$("$APKSIGNER" verify --print-certs "$APK")"
           echo "$CERTS"
           if [ "$SIGNING" = "release" ]; then
             if echo "$CERTS" | grep -q "CN=Android Debug"; then

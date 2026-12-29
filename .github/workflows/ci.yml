@@ -190,6 +190,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
             set -euo pipefail
+            cd "${GITHUB_WORKSPACE:-$PWD}"
             flutter drive --profile --no-dds -d emulator-5554 --driver=test_driver/perf_driver.dart --target=integration_test/perf_test.dart
       - if: always() && steps.has_perf.outputs.has == 'true'
         name: 📊 Frame timings (emulator, informational — real-device numbers are required for acceptance)
@@ -285,10 +286,12 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
             set -euo pipefail
+            WS="${GITHUB_WORKSPACE:-$PWD}"
+            cd "$WS"
             SDKDIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
             ADB="$SDKDIR/platform-tools/adb"; [ -x "$ADB" ] || ADB="adb"
             AAPT="$(ls -d "$SDKDIR"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -n 1)"
-            APK="$(find apk -name '*.apk' -type f | head -n 1)"
+            APK="$(find "$WS/apk" -name '*.apk' -type f | head -n 1)"
             [ -n "$APK" ] || { echo "::error::No APK artifact found"; exit 1; }
             PKG="$("$AAPT" dump badging "$APK" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")"
             [ -n "$PKG" ] || { echo "::error::Could not read package name from APK"; exit 1; }
@@ -296,19 +299,19 @@ jobs:
             "$ADB" logcat -c
             "$ADB" shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
             sleep 15
-            mkdir -p smoke
-            "$ADB" exec-out screencap -p > smoke/launch.png || true
-            "$ADB" logcat -d -b crash > smoke/crash.log || true
-            "$ADB" logcat -d '*:E' | tail -n 200 > smoke/logcat-errors.log || true
+            mkdir -p "$WS/smoke"
+            "$ADB" exec-out screencap -p > "$WS/smoke/launch.png" || true
+            "$ADB" logcat -d -b crash > "$WS/smoke/crash.log" || true
+            "$ADB" logcat -d '*:E' | tail -n 200 > "$WS/smoke/logcat-errors.log" || true
             PID="$("$ADB" shell pidof "$PKG" | tr -d '\r' || true)"
             if [ -z "$PID" ]; then
               echo "::error::$PKG is not running 15s after launch (crash or ANR?)"
-              cat smoke/crash.log || true
+              cat "$WS/smoke/crash.log" || true
               exit 1
             fi
-            if grep -qE "FATAL EXCEPTION|ANR in|$PKG" smoke/crash.log; then
+            if grep -qE "FATAL EXCEPTION|ANR in|$PKG" "$WS/smoke/crash.log"; then
               echo "::error::Crash buffer reported a failure for $PKG"
-              cat smoke/crash.log
+              cat "$WS/smoke/crash.log"
               exit 1
             fi
             {

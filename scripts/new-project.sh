@@ -79,10 +79,72 @@ while [ ! -f README.md ] && [ "$tries" -lt 60 ]; do
 done
 [ -f README.md ] || { echo "Template files never appeared in $OWNER/$NAME (empty repo)." >&2; exit 1; }
 
-echo "==> Filling placeholders"
-OWNER="$OWNER" REPO="$NAME" APP_NAME="$TITLE" TAGLINE="$TAGLINE" DESC="$DESC" TODAY="$TODAY" TYPE="$TYPE" python3 - <<'PY'
-import os, pathlib
+DART_PKG=$(printf '%s' "$NAME" | tr '-' '_')
+case "$DART_PKG" in [0-9]*) DART_PKG="app_$DART_PKG";; esac
+OWNER_SLUG=$(printf '%s' "$OWNER" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9')
+ANDROID_PKG="io.github.${OWNER_SLUG}.${DART_PKG}"
 
+if printf '%s\n%s\n%s\n' "$TITLE" "$TAGLINE" "$DESC" | LC_ALL=C grep -q '[^ -~]'; then
+  echo "warn: non-ASCII in title/tagline/desc; repos, docs and app strings must be EN-US" >&2
+fi
+
+echo "==> Installing $TYPE starter and filling placeholders"
+OWNER="$OWNER" REPO="$NAME" APP_NAME="$TITLE" TAGLINE="$TAGLINE" DESC="$DESC" TODAY="$TODAY" TYPE="$TYPE" DART_PKG="$DART_PKG" ANDROID_PKG="$ANDROID_PKG" python3 - <<'PY'
+import os, pathlib, re, shutil
+
+root = pathlib.Path(".")
+kind = os.environ["TYPE"]
+dart_pkg = os.environ["DART_PKG"]
+android_pkg = os.environ["ANDROID_PKG"]
+
+# 1) Install the stack starter (keep the template repo's README and .gitignore).
+tpl = root / "templates"
+if kind == "flutter" and (tpl / "flutter-scaffold" / "app").is_dir():
+    src = tpl / "flutter-scaffold" / "app"
+    keep_readme = (root / "README.md").read_bytes()
+    keep_gitignore = (root / ".gitignore").read_bytes()
+    shutil.copytree(src, root, dirs_exist_ok=True, ignore=shutil.ignore_patterns(".idea"))
+    (root / "README.md").write_bytes(keep_readme)
+    (root / ".gitignore").write_bytes(keep_gitignore)
+    old_kt = root / "android/app/src/main/kotlin/com/example/app/MainActivity.kt"
+    new_kt = root / "android/app/src/main/kotlin" / pathlib.Path(*android_pkg.split(".")) / "MainActivity.kt"
+    new_kt.parent.mkdir(parents=True, exist_ok=True)
+    new_kt.write_text(
+        old_kt.read_text(encoding="utf-8").replace("package com.example.app", f"package {android_pkg}"),
+        encoding="utf-8",
+    )
+    old_kt.unlink()
+    for d in [old_kt.parent, old_kt.parent.parent, old_kt.parent.parent.parent]:
+        try:
+            d.rmdir()
+        except OSError:
+            pass
+    for p in root.rglob("*"):
+        if not p.is_file() or ".git" in p.parts:
+            continue
+        try:
+            s = p.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue
+        o = s
+        s = s.replace("com.example.app", android_pkg)
+        s = s.replace("package:app/", f"package:{dart_pkg}/")
+        if p == root / "pubspec.yaml":
+            s = re.sub(r"^name: app$", f"name: {dart_pkg}", s, count=1, flags=re.M)
+        if s != o:
+            p.write_text(s, encoding="utf-8")
+elif kind == "godot" and (tpl / "godot-scaffold").is_dir():
+    shutil.copytree(tpl / "godot-scaffold", root, dirs_exist_ok=True)
+    preset = root / "export_presets.cfg"
+    if preset.exists():
+        s = preset.read_text(encoding="utf-8")
+        preset.write_text(
+            s.replace('package/unique_name="com.example.app"', f'package/unique_name="{android_pkg}"'),
+            encoding="utf-8",
+        )
+shutil.rmtree(tpl, ignore_errors=True)
+
+# 2) Fill project-level placeholders across every text file.
 m = {
     "OWNER": os.environ["OWNER"],
     "REPO": os.environ["REPO"],
@@ -95,10 +157,10 @@ badge_drop = {
     "flutter": ("badge/Kotlin-",),
     "kotlin": ("badge/Flutter-",),
     "godot": ("badge/Kotlin-", "badge/Flutter-"),
-}.get(os.environ["TYPE"], ())
+}.get(kind, ())
 
 changed = 0
-for p in sorted(pathlib.Path(".").rglob("*")):
+for p in sorted(root.rglob("*")):
     if not p.is_file() or ".git" in p.parts:
         continue
     try:
@@ -111,7 +173,7 @@ for p in sorted(pathlib.Path(".").rglob("*")):
     if p.name == "README.md" and badge_drop:
         lines = [ln for ln in s.splitlines(keepends=True) if not any(b in ln for b in badge_drop)]
         s = "".join(lines)
-        if os.environ["TYPE"] == "godot":
+        if kind == "godot":
             s = s.replace(
                 "![License]",
                 "![Godot](https://img.shields.io/badge/Godot-478CBF?logo=godotengine&logoColor=white)\n![License]",

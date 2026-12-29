@@ -1,4 +1,4 @@
 extends Control
 
 func _ready() -> void:
-	print("godot scaffold ready")
+	print("app ready")

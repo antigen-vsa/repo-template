@@ -34,6 +34,7 @@ docs: clarify permission rationale
 - **No secrets, keystores, `.env` files, tokens or personal data** in commits, issues or screenshots.
 - **No binaries or generated build output** committed (`build/`, `.dart_tool/`, `*.apk`, `*.aab`, `*.jks`).
 - Assets (fonts, icons, sounds, sprites) must have a compatible license and be credited in `README.md`.
+- **English (en-US) only** in docs, code, comments, commit messages, issues/PRs and user-facing app/game strings.
 
 ## Local checks
 

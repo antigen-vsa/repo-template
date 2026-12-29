@@ -17,7 +17,7 @@
 ## 2. Measurement protocol (mandatory)
 
 1. **Profile/release builds only.** Debug builds are never evidence of performance; Flutter web preview (`app-web-preview`) is for layout only, not for fps.
-2. **Real device, not emulator.** Preferred test device: Redmi Note 13 Pro 5G (Snapdragon 7s Gen 2, Adreno 710, 120 Hz). Emulators are for smoke tests and crashes only.
+2. **Real device, not emulator.** Preferred test device: a mid-range Android phone (e.g., Snapdragon 7s Gen 2, Adreno 710, 120 Hz panel). Emulators are for smoke tests and crashes only.
 3. Record numbers in the PR/README: average fps, p95 frame time, slow-frame %, frozen frames, memory. Variants are only compared **side by side in the same session** — results vary a lot run to run.
 4. If the device drops frames, change the rendering approach (engine, cached layers, fewer effects) instead of micro-tuning — and measure again.
 
@@ -66,7 +66,7 @@
 
 | Build | Device | fps avg | p95 frame (ms) | Slow frames % | Frozen | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| _pending first release_ | Redmi Note 13 Pro 5G | — | — | — | — | — |
+| _pending first release_ | _reference mid-range device_ | — | — | — | — | — |
 
 ## 7. Release checklist
 

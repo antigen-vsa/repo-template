@@ -14,10 +14,11 @@ scripts/new-project.sh my-app \
   --type flutter   # flutter | kotlin | godot
 ```
 
-It creates the public repo from the template, replaces the project-level placeholders, sets description/topics, commits, pushes and hardens the repository.
+It creates the public repo from the template, installs the stack starter (Flutter or Godot), fills the project-level placeholders, derives the Dart package and Android app id (`io.github.<owner>.<app>`), sets description/topics, commits, pushes and hardens the repository.
 
 ## Checklist after clicking "Use this template"
 
+- [ ] Keep everything in English (en-US): docs, code, comments, commits, app/game UI and GitHub metadata. No leftover test names (`smoke_app`, `Flutter Demo`).
 - [ ] Rename the repo to the product name.
 - [ ] Replace `{{OWNER}}`, `{{REPO}}`, `{{APP_NAME}}` and every `{{...}}` placeholder:
   ```bash
@@ -30,10 +31,10 @@ It creates the public repo from the template, replaces the project-level placeho
 - [ ] Run the release APK on a real device, record fps/p95/slow frames in `docs/PERFORMANCE.md`, and confirm `emulator-smoke` is green before tagging a release.
 - [ ] Set the repo description and topics on GitHub.
 - [ ] CI auto-detects the project type (`pubspec.yaml` → Flutter, `project.godot` → Godot, `settings.gradle(.kts)` → Kotlin/WebView); adjust the APK path in `.github/workflows/ci.yml` if your module layout differs.
-- [ ] Copy the minimal starter for your stack from `antigen-vsa/repo-template`: `templates/flutter-scaffold/app/` (Flutter + perf harness) or `templates/godot-scaffold/` (`project.godot`, `main.tscn`, `main.gd`, `export_presets.cfg` with an Android preset — rename `package/unique_name`).
+- [ ] If you clicked **Use this template** instead of running the script, copy the starter yourself: `templates/flutter-scaffold/app/` contents into the repo root (then rename Dart package `app` in `pubspec.yaml`/`package:app/` imports, rename `com.example.app` in the Android namespace/applicationId and `MainActivity.kt` package/path, and fill `{{APP_NAME}}`), or `templates/godot-scaffold/` into the repo root (fill `{{APP_NAME}}` and replace `package/unique_name="com.example.app"`). Remove `templates/` afterwards. The script does all of this automatically.
 - [ ] Remove the `docs/assets` placeholder screenshots (`docs/assets/.gitkeep`) once real screenshots exist.
 - [ ] Update `LICENSE` year and holder if needed.
-- [ ] Enable branch protection on `main` (require PR + status check `secret-scan` and `build`).
+- [ ] Protect `main` with a ruleset that blocks force-pushes and deletion (direct pushes stay allowed for the maintainer; CI must be green before tagging a release).
 - [ ] Add topics: `android`, `kotlin`, `flutter`, plus product-specific tags.
 
 ## Placeholders used across the docs
@@ -74,6 +75,9 @@ It creates the public repo from the template, replaces the project-level placeho
     │   └── config.yml
     └── workflows/
         └── ci.yml            # secret-scan + auto-detect + APK + web preview + optional signing + emulator-smoke
+├── templates/
+│   ├── flutter-scaffold/app/ # Flutter starter + perf harness (EN-US)
+│   └── godot-scaffold/       # Godot starter + Android export preset
 scripts/
 └── new-project.sh            # helper to start a new repo from this template
 ```
@@ -84,3 +88,4 @@ scripts/
 - **No local heavy builds:** the phone edits text, Actions compiles.
 - **Every permission must be justified** in `docs/PERMISSIONS.md`.
 - **Emoji is allowed in docs, not in code.**
+- **English (en-US) only** for repository files, commits, metadata, app/game UI strings and the final APK.

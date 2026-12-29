@@ -71,7 +71,7 @@ gh run download --name app-release-apk   # Android APK
 gh run download --name app-web-preview   # Flutter web preview (static build)
 ```
 
-For the full explanation (and local build notes), see [`docs/BUILD.md`](docs/BUILD.md).
+For the full explanation (and local build notes), see [`docs/BUILD.md`](docs/BUILD.md). Performance budget, stack matrix and measurement protocol: [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md).
 
 ## 🗺️ Roadmap
 

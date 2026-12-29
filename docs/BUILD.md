@@ -25,7 +25,10 @@ What CI does:
 2. **check** — auto-detects the project type (`pubspec.yaml` → Flutter, `settings.gradle(.kts)` → Kotlin/WebView, none → build skipped).
 3. **build-flutter** — `flutter pub get`, `flutter analyze`, `flutter test`, `flutter build apk --release`, verifies the signature with `apksigner`, uploads the APK artifact (`app-release-apk`).
 4. **build-web** — `flutter pub get`, `flutter build web --release`, uploads the web preview artifact (`app-web-preview`).
-5. **build-kotlin** — `./gradlew assembleRelease --no-daemon` (JDK 17), uploads the APK artifact (`app-release-apk`).
+5. **build-kotlin** — `./gradlew assembleRelease --no-daemon` (JDK 17), uploads the APK artifact (`app-release-apk`). Kotlin is only for wrapping an existing web app.
+6. **emulator-smoke** — installs the release APK on an Android emulator, launches it, checks it is still alive after 15 s and the crash buffer is clean; uploads screenshot + logs (`emulator-smoke`). A green build without launching the app is not acceptance. See [`PERFORMANCE.md`](PERFORMANCE.md) for the performance budget and measurement protocol.
+
+> APK **size is not a goal**. Fluidity and frame time are. Measure in profile/release mode on a real device — never judge performance from the web preview.
 
 ## Web preview (Flutter)
 

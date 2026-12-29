@@ -15,6 +15,7 @@ dist/
 web-build/
 *.log
 .flutter-plugins-dependencies
+.godot/
 *.db
 *.sqlite
 *.sqlite3

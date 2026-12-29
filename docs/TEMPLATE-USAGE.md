@@ -25,7 +25,9 @@ It creates the public repo from the template, replaces the project-level placeho
   ```
 - [ ] Rewrite `README.md` sections: About, What it does, Features, Permissions, Tech stack, Roadmap.
 - [ ] Fill `docs/PERMISSIONS.md` with the real Android permissions.
-- [ ] Fill `docs/PRIVACY.md`, `docs/ARCHITECTURE.md`, `docs/BUILD.md`.
+- [ ] Fill `docs/PRIVACY.md`, `docs/ARCHITECTURE.md`, `docs/BUILD.md`, `docs/PERFORMANCE.md`.
+- [ ] Pick the stack by workload (never by APK size): utility/app = Flutter; 2D game = Flutter+Flame; heavy 2D/3D = Godot 4; WebView only to wrap an existing site.
+- [ ] Run the release APK on a real device, record fps/p95/slow frames in `docs/PERFORMANCE.md`, and confirm `emulator-smoke` is green before tagging a release.
 - [ ] Set the repo description and topics on GitHub.
 - [ ] CI auto-detects the project type (`pubspec.yaml` → Flutter, `settings.gradle(.kts)` → Kotlin/WebView); adjust the APK path in `.github/workflows/ci.yml` if your module layout differs.
 - [ ] Remove the `docs/assets` placeholder screenshots (`docs/assets/.gitkeep`) once real screenshots exist.
@@ -60,6 +62,7 @@ It creates the public repo from the template, replaces the project-level placeho
 │   ├── PRIVACY.md            # privacy policy
 │   ├── ARCHITECTURE.md       # modules and layers
 │   ├── BUILD.md              # remote build and release flow
+│   ├── PERFORMANCE.md        # stack matrix, fps budget, measurement protocol
 │   └── assets/               # screenshots and diagrams
 └── .github/
     ├── dependabot.yml        # weekly dependency updates
@@ -69,7 +72,7 @@ It creates the public repo from the template, replaces the project-level placeho
     │   ├── feature_request.yml
     │   └── config.yml
     └── workflows/
-        └── ci.yml            # secret-scan + auto-detect + APK + web preview + optional signing
+        └── ci.yml            # secret-scan + auto-detect + APK + web preview + optional signing + emulator-smoke
 scripts/
 └── new-project.sh            # helper to start a new repo from this template
 ```

@@ -1,6 +1,7 @@
-# CI — Android remote build (Flutter or Kotlin/WebView), PUBLIC repo.
+# CI — Android remote build (Flutter, or Kotlin/WebView ONLY for wrapping an existing web app), PUBLIC repo.
 # Auto-detects the project type: pubspec.yaml -> Flutter, settings.gradle(.kts) -> Kotlin.
 # Never put real values here: use secrets.* only. Logs and artifacts are public.
+# A green build is not acceptance: emulator-smoke installs the release APK and launches it on Android.
 name: CI
 on:
   push:
@@ -104,6 +105,14 @@ jobs:
           else
             echo "APK signed with the Flutter debug key. Set ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD secrets for a release signature." >> "$GITHUB_STEP_SUMMARY"
           fi
+      - name: 📊 APK info (informational; APK size is NOT a goal)
+        run: |
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          {
+            echo "### Release APK (informational)"
+            ls -lh "$APK"
+            sha256sum "$APK"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: 🧹 Remove temporary signing files
         if: always()
         run: rm -f android/key.properties "$RUNNER_TEMP/release.jks"
@@ -157,13 +166,74 @@ jobs:
           else
             gradle assembleRelease --no-daemon
           fi
-      # Signed release: keep the keystore in secrets.* and decode it into a
-      # temporary file inside the runner. Never commit keystores/key.properties.
+      # Kotlin path is ONLY for wrapping an existing web app (AGENTS.md rules 4-5);
+      # new apps and games use Flutter. Keep keystores in secrets.*, never in git.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app-release-apk
           path: |
             build/outputs/apk/release/*.apk
             app/build/outputs/apk/release/*.apk
+          retention-days: 7
+          if-no-files-found: error
+
+  emulator-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: [secret-scan, check, build-flutter, build-kotlin]
+    if: always() && !cancelled() && needs.secret-scan.result == 'success' && needs.check.result == 'success' && (needs.build-flutter.result == 'success' || needs.build-kotlin.result == 'success')
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app-release-apk
+          path: apk
+      - name: 📱 Install, launch and verify the release APK
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            set -euo pipefail
+            SDKDIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+            ADB="$SDKDIR/platform-tools/adb"; [ -x "$ADB" ] || ADB="adb"
+            AAPT="$(ls -d "$SDKDIR"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -n 1)"
+            APK="$(find apk -name '*.apk' -type f | head -n 1)"
+            [ -n "$APK" ] || { echo "::error::No APK artifact found"; exit 1; }
+            PKG="$("$AAPT" dump badging "$APK" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")"
+            [ -n "$PKG" ] || { echo "::error::Could not read package name from APK"; exit 1; }
+            "$ADB" install -r "$APK"
+            "$ADB" logcat -c
+            "$ADB" shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
+            sleep 15
+            mkdir -p smoke
+            "$ADB" exec-out screencap -p > smoke/launch.png || true
+            "$ADB" logcat -d -b crash > smoke/crash.log || true
+            "$ADB" logcat -d '*:E' | tail -n 200 > smoke/logcat-errors.log || true
+            PID="$("$ADB" shell pidof "$PKG" | tr -d '\r' || true)"
+            if [ -z "$PID" ]; then
+              echo "::error::$PKG is not running 15s after launch (crash or ANR?)"
+              cat smoke/crash.log || true
+              exit 1
+            fi
+            if grep -qE "FATAL EXCEPTION|ANR in|$PKG" smoke/crash.log; then
+              echo "::error::Crash buffer reported a failure for $PKG"
+              cat smoke/crash.log
+              exit 1
+            fi
+            {
+              echo "### Emulator smoke test"
+              echo "- APK: \`$APK\`"
+              echo "- Package: \`$PKG\`"
+              echo "- Process alive after 15s: pid $PID"
+              echo "- Crash buffer clean"
+            } | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: emulator-smoke
+          path: smoke
           retention-days: 7
           if-no-files-found: error

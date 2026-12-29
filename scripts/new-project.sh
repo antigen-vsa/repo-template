@@ -15,7 +15,7 @@ Usage: new-project.sh <repo-name> [options]
   --title "Name"        Display name (default: Title Case of repo name)
   --tagline "..."       One-line pitch for the README
   --desc "..."          Repository description / About paragraph
-  --type TYPE           flutter | kotlin | godot (adjusts badges and topics)
+  --type TYPE           flutter (default) | godot | kotlin (kotlin ONLY to wrap an existing web app)
   --owner USER          GitHub owner (default: current gh user)
   --dir PATH            Local clone directory (default: ./<repo-name>)
   --no-harden           Skip harden-repo.sh
@@ -49,7 +49,8 @@ done
 
 [ -n "$NAME" ] || { usage; exit 1; }
 printf '%s' "$NAME" | grep -Eq '^[a-z0-9][a-z0-9-]*$' || { echo "Invalid repo name (use lowercase letters, digits, dashes): $NAME" >&2; exit 1; }
-case "$TYPE" in ""|flutter|kotlin|godot) ;; *) echo "--type must be flutter, kotlin or godot" >&2; exit 1;; esac
+case "$TYPE" in ""|flutter|kotlin|godot) ;; *) echo "--type must be flutter, godot or kotlin (kotlin only for wrapping an existing web app)" >&2; exit 1;; esac
+[ -n "$TYPE" ] || TYPE="flutter"
 
 command -v gh >/dev/null || { echo "gh CLI is required" >&2; exit 1; }
 command -v git >/dev/null || { echo "git is required" >&2; exit 1; }
@@ -134,7 +135,7 @@ gh repo edit "$OWNER/$NAME" --description "$DESC" >/dev/null
 TOPICS="android"
 case "$TYPE" in
   flutter) TOPICS="$TOPICS,flutter";;
-  kotlin) TOPICS="$TOPICS,kotlin,webview";;
+  kotlin) TOPICS="$TOPICS,kotlin";;
   godot) TOPICS="$TOPICS,godot,game";;
 esac
 gh repo edit "$OWNER/$NAME" --add-topic "$TOPICS" >/dev/null 2>&1 || true

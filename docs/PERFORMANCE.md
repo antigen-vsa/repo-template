@@ -56,7 +56,7 @@
 
 ## 5. CI gate
 
-- `build-flutter` / `build-kotlin` produce the signed release APK (debug key only when the four `ANDROID_KEYSTORE_*` secrets are absent).
+- `build-flutter` / `build-kotlin` / `build-godot` produce the signed release APK (`build-godot` exports headless with Godot 4.8-stable, debug-signed fallback unless the four `ANDROID_KEYSTORE_*` secrets are set; `package/signed` is forced to true in the runner because `false` produces an unsigned APK) (debug key only when the four `ANDROID_KEYSTORE_*` secrets are absent).
 - `emulator-smoke` downloads the release APK, installs it on an Android emulator, launches it, checks the process is alive after 15 s and the crash buffer is clean. A green build without launching the app is **not** acceptance.
 - `perf-flutter` runs automatically when `integration_test/perf_test.dart` and `test_driver/perf_driver.dart` exist: boots the Android emulator, runs `flutter drive --profile --no-dds`, writes frame timings to the job summary and uploads `perf-report` (`build/*.timeline_summary.json`). Emulator numbers are informational (SwiftShader) — acceptance still requires numbers from a real device.
 - A ready harness lives in `antigen-vsa/repo-template` at `templates/flutter-scaffold/app/` (`integration_test/perf_test.dart`, `test_driver/perf_driver.dart`, dev_dependencies `integration_test` + `flutter_driver`). Swap the sample list for the app's real hot path (game loop, scroll, transitions).

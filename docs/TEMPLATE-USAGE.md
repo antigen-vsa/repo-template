@@ -29,7 +29,8 @@ It creates the public repo from the template, replaces the project-level placeho
 - [ ] Pick the stack by workload (never by APK size): utility/app = Flutter; 2D game = Flutter+Flame; heavy 2D/3D = Godot 4; WebView only to wrap an existing site.
 - [ ] Run the release APK on a real device, record fps/p95/slow frames in `docs/PERFORMANCE.md`, and confirm `emulator-smoke` is green before tagging a release.
 - [ ] Set the repo description and topics on GitHub.
-- [ ] CI auto-detects the project type (`pubspec.yaml` → Flutter, `settings.gradle(.kts)` → Kotlin/WebView); adjust the APK path in `.github/workflows/ci.yml` if your module layout differs.
+- [ ] CI auto-detects the project type (`pubspec.yaml` → Flutter, `project.godot` → Godot, `settings.gradle(.kts)` → Kotlin/WebView); adjust the APK path in `.github/workflows/ci.yml` if your module layout differs.
+- [ ] Copy the minimal starter for your stack from `antigen-vsa/repo-template`: `templates/flutter-scaffold/app/` (Flutter + perf harness) or `templates/godot-scaffold/` (`project.godot`, `main.tscn`, `main.gd`, `export_presets.cfg` with an Android preset — rename `package/unique_name`).
 - [ ] Remove the `docs/assets` placeholder screenshots (`docs/assets/.gitkeep`) once real screenshots exist.
 - [ ] Update `LICENSE` year and holder if needed.
 - [ ] Enable branch protection on `main` (require PR + status check `secret-scan` and `build`).

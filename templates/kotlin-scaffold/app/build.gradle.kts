@@ -3,7 +3,7 @@ import java.util.Properties
 
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
+    // AGP 9 compiles Kotlin sources with built-in Kotlin; do not apply org.jetbrains.kotlin.android.
 }
 
 val keystoreProperties = Properties()
@@ -49,11 +49,5 @@ android {
                 signingConfigs.getByName("debug")
             }
         }
-    }
-}
-
-kotlin {
-    compilerOptions {
-        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
 }
